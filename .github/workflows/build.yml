@@ -1,0 +1,35 @@
+name: Build mod
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Build jar
+        run: |
+          set -e
+          mkdir mdk
+          cd mdk
+          V=1.12.2-14.23.5.2859
+          curl -fL -o mdk.zip "https://maven.minecraftforge.net/net/minecraftforge/forge/$V/forge-$V-mdk.zip"
+          unzip -q mdk.zip
+          rm -rf src/main/java/com/example/examplemod src/main/resources/mcmod.info
+          mkdir -p src/main/java/com/example/dragonaim
+          cp ../DragonAim.java src/main/java/com/example/dragonaim/
+          sed -i "s/mappings channel:.*/mappings channel: 'stable', version: '39-1.12'/" build.gradle
+          sed -i "s/archivesBaseName = .*/archivesBaseName = 'DragonAim'/" build.gradle
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DragonAim
+          path: mdk/build/libs/*.jar
+          if-no-files-found: error
