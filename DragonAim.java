@@ -48,7 +48,7 @@ public class DragonAim {
      * Goc be toi da moi tick (do). Vi bolt da duoc ban SAN theo huong don dau luc tha chuot,
      * nen buoc nay chi sua sai so nho -> duong bay nhin nhu thang. Nho = it lo.
      */
-    private static final double TURN_DEGREES = 2.0;
+    private static final double TURN_DEGREES = 1.0;
     /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
     private static final double GIVE_UP_DEGREES = 60.0;
     /** Gioi han so tick du doan vi tri rong. */
@@ -61,11 +61,11 @@ public class DragonAim {
     private static final boolean DEBUG_LOG = false;
 
     /** Do cung cua "lo xo" keo tam (cang lon cang bam nhanh). Goi y: 50-150. */
-    private static final double AIM_STIFFNESS = 90.0;
+    private static final double AIM_STIFFNESS = 176.0;
     /** He so can (1.0 = muot, khong vot lo; >1 = cham hon). */
     private static final double AIM_DAMPING = 1.05;
     /** Toc do xoay toi da (do/giay) - gioi han de khong "bay" qua nhanh. */
-    private static final double AIM_MAX_SPEED = 180.0;
+    private static final double AIM_MAX_SPEED = 252.0;
     /** Do tre phan ung sau khi bat dau khoa (giay): giong nguoi that ngam lai. */
     private static final double AIM_REACTION = 0.15;
     /** Thoi gian tang dan luc keo tam (giay), muot kieu smoothstep. */
