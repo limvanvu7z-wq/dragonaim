@@ -48,7 +48,7 @@ public class DragonAim {
      * Goc be toi da moi tick (do) khi sua huong giua duong. Bolt da duoc ban SAN theo huong
      * don dau luc tha chuot, nen buoc nay chi sua sai so nho. Nho = duong bay it lo.
      */
-    private static final double TURN_DEGREES = 1.0;
+    private static final double TURN_DEGREES = 0.5;
     /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
     private static final double GIVE_UP_DEGREES = 60.0;
     /** Lam muot van toc rong (0..1): cang lon cang bam theo van toc moi nhat. */
