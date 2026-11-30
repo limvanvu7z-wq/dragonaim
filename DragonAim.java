@@ -38,6 +38,10 @@ public class DragonAim {
     private static final int HOMING_TICKS = 200;
     private static final double MIN_SPEED = 1.5;
     private static final float MIN_DAMAGE = 1.0F;
+    /** Goc be toi da moi tick (do). Nho = cong nhe, de hut hon. */
+    private static final double TURN_DEGREES = 4.0;
+    /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
+    private static final double GIVE_UP_DEGREES = 60.0;
 
     private final KeyBinding toggleKey =
             new KeyBinding("Bat/tat Dragon Aim", Keyboard.KEY_G, "Dragon Aim");
@@ -156,12 +160,29 @@ public class DragonAim {
                 && bolt.getDistanceSq(bolt.prevPosX, bolt.prevPosY, bolt.prevPosZ) < 1.0E-4;
     }
 
+    /** Xoay huong bay ve phia rong, moi tick toi da TURN_DEGREES. */
     private void steer(EntityArrow bolt, EntityLivingBase target) {
-        Vec3d direction = center(target)
+        Vec3d motion = new Vec3d(bolt.motionX, bolt.motionY, bolt.motionZ);
+        Vec3d current = motion.normalize();
+        Vec3d wanted = center(target)
                 .subtract(new Vec3d(bolt.posX, bolt.posY, bolt.posZ))
                 .normalize();
-        double speed = Math.max(MIN_SPEED, Math.sqrt(bolt.motionX * bolt.motionX
-                + bolt.motionY * bolt.motionY + bolt.motionZ * bolt.motionZ));
+        double dot = Math.max(-1.0, Math.min(1.0, current.dotProduct(wanted)));
+        double angle = Math.acos(dot);
+        if (angle > Math.toRadians(GIVE_UP_DEGREES)) {
+            bolt.setNoGravity(false);
+            return;
+        }
+
+        Vec3d direction = wanted;
+        double maxTurn = Math.toRadians(TURN_DEGREES);
+        if (angle > maxTurn) {
+            double t = maxTurn / angle;
+            direction = current.scale(Math.sin((1.0 - t) * angle))
+                    .add(wanted.scale(Math.sin(t * angle)))
+                    .normalize();
+        }
+        double speed = Math.max(MIN_SPEED, Math.sqrt(motion.dotProduct(motion)));
         bolt.motionX = direction.x * speed;
         bolt.motionY = direction.y * speed;
         bolt.motionZ = direction.z * speed;
