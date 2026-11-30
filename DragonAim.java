@@ -44,6 +44,15 @@ public class DragonAim {
     private static final double MAX_ANGLE = 45.0;
     private static final int HOMING_TICKS = 200;
     private static final float MIN_DAMAGE = 1.0F;
+    /**
+     * Goc be toi da moi tick (do) khi sua huong giua duong. Bolt da duoc ban SAN theo huong
+     * don dau luc tha chuot, nen buoc nay chi sua sai so nho. Nho = duong bay it lo.
+     */
+    private static final double TURN_DEGREES = 1.0;
+    /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
+    private static final double GIVE_UP_DEGREES = 60.0;
+    /** Lam muot van toc rong (0..1): cang lon cang bam theo van toc moi nhat. */
+    private static final double VEL_SMOOTHING = 0.3;
     /** Gioi han so tick du doan vi tri rong. */
     private static final double MAX_LEAD_TICKS = 100.0;
     /** Toc do bolt luc ban toi thieu moi khoa (tranh khoa khi chua keo cung nỏ). */
@@ -433,7 +442,7 @@ public class DragonAim {
                 iterator.remove();
                 continue;
             }
-            flyStraight(bolt, lock);
+            steer(bolt, lock);
         }
     }
 
@@ -444,17 +453,45 @@ public class DragonAim {
     }
 
     /**
-     * Bay THANG theo huong da tinh luc tha chuot, khong sua huong giua duong.
-     * Chi giu toc do co dinh va tat trong luc (khong bi drag/roi lam lech diem don dau).
+     * Sua nho huong bay moi tick (toi da TURN_DEGREES) de bu sai so du doan khi rong doi huong.
+     * Giu TOC DO CO DINH = toc do luc ban (khong bi drag lam cham) nen thoi gian toi noi chinh xac.
      */
-    private void flyStraight(EntityArrow bolt, Lock lock) {
-        Vec3d direction = lock.direction;
-        if (direction == null) {
+    private void steer(EntityArrow bolt, Lock lock) {
+        EntityLivingBase target = lock.target;
+        double speed = lock.speed;
+
+        // Lam muot van toc rong de tranh giat
+        Vec3d newVel = velocityOf(target);
+        lock.targetVel = lock.targetVel.scale(1.0 - VEL_SMOOTHING).add(newVel.scale(VEL_SMOOTHING));
+
+        Vec3d motion = new Vec3d(bolt.motionX, bolt.motionY, bolt.motionZ);
+        Vec3d current = motion.lengthSquared() > 1.0E-8 ? motion.normalize() : lock.direction;
+        if (current == null) {
             return;
         }
-        bolt.motionX = direction.x * lock.speed;
-        bolt.motionY = direction.y * lock.speed;
-        bolt.motionZ = direction.z * lock.speed;
+        Vec3d boltPos = new Vec3d(bolt.posX, bolt.posY, bolt.posZ);
+
+        Vec3d aim = intercept(boltPos, center(target), lock.targetVel, speed);
+        Vec3d wanted = aim.subtract(boltPos).normalize();
+        double dot = Math.max(-1.0, Math.min(1.0, current.dotProduct(wanted)));
+        double angle = Math.acos(dot);
+
+        if (angle > Math.toRadians(GIVE_UP_DEGREES)) {
+            bolt.setNoGravity(false);
+            return;
+        }
+
+        Vec3d direction = wanted;
+        double maxTurn = Math.toRadians(TURN_DEGREES);
+        if (angle > maxTurn) {
+            double t = maxTurn / angle;
+            direction = current.scale(Math.sin((1.0 - t) * angle))
+                    .add(wanted.scale(Math.sin(t * angle)))
+                    .normalize();
+        }
+        bolt.motionX = direction.x * speed;
+        bolt.motionY = direction.y * speed;
+        bolt.motionZ = direction.z * speed;
         bolt.setNoGravity(true);
         bolt.velocityChanged = true;
     }
