@@ -44,21 +44,10 @@ public class DragonAim {
     private static final double MAX_ANGLE = 45.0;
     private static final int HOMING_TICKS = 200;
     private static final float MIN_DAMAGE = 1.0F;
-    /**
-     * Goc be toi da moi tick (do). Vi bolt da duoc ban SAN theo huong don dau luc tha chuot,
-     * nen buoc nay chi sua sai so nho -> duong bay nhin nhu thang. Nho = it lo.
-     */
-    private static final double TURN_DEGREES = 1.0;
-    /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
-    private static final double GIVE_UP_DEGREES = 60.0;
     /** Gioi han so tick du doan vi tri rong. */
     private static final double MAX_LEAD_TICKS = 100.0;
     /** Toc do bolt luc ban toi thieu moi khoa (tranh khoa khi chua keo cung nỏ). */
     private static final double MIN_LAUNCH_SPEED = 0.5;
-    /** Lam muot van toc rong (0..1): cang lon cang bam theo van toc moi nhat. */
-    private static final double VEL_SMOOTHING = 0.3;
-    /** Bat de in log goc lech / khoang cach moi tick ra console, dung de chan doan. */
-    private static final boolean DEBUG_LOG = false;
 
     /** Do cung cua "lo xo" keo tam (cang lon cang bam nhanh). Goi y: 50-150. */
     private static final double AIM_STIFFNESS = 176.0;
@@ -108,6 +97,8 @@ public class DragonAim {
         final EntityLivingBase target;
         final double speed;
         Vec3d targetVel;
+        /** Huong bay co dinh, tinh 1 lan luc tha chuot. */
+        Vec3d direction;
 
         Lock(EntityLivingBase target, double speed, Vec3d targetVel) {
             this.target = target;
@@ -332,6 +323,7 @@ public class DragonAim {
         Vec3d boltPos = new Vec3d(bolt.posX, bolt.posY, bolt.posZ);
         Vec3d aim = intercept(boltPos, center(target), lock.targetVel, speed);
         Vec3d direction = aim.subtract(boltPos).normalize();
+        lock.direction = direction;
         bolt.motionX = direction.x * speed;
         bolt.motionY = direction.y * speed;
         bolt.motionZ = direction.z * speed;
@@ -441,7 +433,7 @@ public class DragonAim {
                 iterator.remove();
                 continue;
             }
-            steer(bolt, lock);
+            flyStraight(bolt, lock);
         }
     }
 
@@ -452,47 +444,17 @@ public class DragonAim {
     }
 
     /**
-     * Sua nho huong bay moi tick de bu sai so du doan (rong doi huong...).
-     * Giu TOC DO CO DINH = toc do luc ban (khong bi drag lam cham) nen thoi gian toi noi chinh xac.
+     * Bay THANG theo huong da tinh luc tha chuot, khong sua huong giua duong.
+     * Chi giu toc do co dinh va tat trong luc (khong bi drag/roi lam lech diem don dau).
      */
-    private void steer(EntityArrow bolt, Lock lock) {
-        EntityLivingBase target = lock.target;
-        double speed = lock.speed;
-
-        // Lam muot van toc rong de tranh giat
-        Vec3d newVel = velocityOf(target);
-        lock.targetVel = lock.targetVel.scale(1.0 - VEL_SMOOTHING).add(newVel.scale(VEL_SMOOTHING));
-
-        Vec3d motion = new Vec3d(bolt.motionX, bolt.motionY, bolt.motionZ);
-        Vec3d current = motion.lengthSquared() > 1.0E-8 ? motion.normalize() : new Vec3d(0, 0, 0);
-        Vec3d boltPos = new Vec3d(bolt.posX, bolt.posY, bolt.posZ);
-
-        Vec3d aim = intercept(boltPos, center(target), lock.targetVel, speed);
-        Vec3d wanted = aim.subtract(boltPos).normalize();
-        double dot = Math.max(-1.0, Math.min(1.0, current.dotProduct(wanted)));
-        double angle = Math.acos(dot);
-
-        if (DEBUG_LOG) {
-            System.out.printf("[DragonAim] tick=%d angle=%.2f dist=%.2f speed=%.2f%n",
-                    bolt.ticksExisted, Math.toDegrees(angle), bolt.getDistance(target), speed);
-        }
-
-        if (angle > Math.toRadians(GIVE_UP_DEGREES)) {
-            bolt.setNoGravity(false);
+    private void flyStraight(EntityArrow bolt, Lock lock) {
+        Vec3d direction = lock.direction;
+        if (direction == null) {
             return;
         }
-
-        Vec3d direction = wanted;
-        double maxTurn = Math.toRadians(TURN_DEGREES);
-        if (angle > maxTurn) {
-            double t = maxTurn / angle;
-            direction = current.scale(Math.sin((1.0 - t) * angle))
-                    .add(wanted.scale(Math.sin(t * angle)))
-                    .normalize();
-        }
-        bolt.motionX = direction.x * speed;
-        bolt.motionY = direction.y * speed;
-        bolt.motionZ = direction.z * speed;
+        bolt.motionX = direction.x * lock.speed;
+        bolt.motionY = direction.y * lock.speed;
+        bolt.motionZ = direction.z * lock.speed;
         bolt.setNoGravity(true);
         bolt.velocityChanged = true;
     }
