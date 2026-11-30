@@ -33,7 +33,8 @@ import java.util.concurrent.ConcurrentHashMap;
         clientSideOnly = true, acceptableRemoteVersions = "*")
 public class DragonAim {
 
-    private static final double LOCK_RANGE = 128.0;
+    /** Tam khoa toi da: 12 chunk x 16 block = 192 block. */
+    private static final double LOCK_RANGE = 12 * 16.0;
     private static final double MAX_ANGLE = 45.0;
     private static final int HOMING_TICKS = 200;
     private static final double MIN_SPEED = 1.5;
@@ -42,6 +43,10 @@ public class DragonAim {
     private static final double TURN_DEGREES = 2.0;
     /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
     private static final double GIVE_UP_DEGREES = 60.0;
+    /** Gioi han so tick du doan vi tri rong (tranh don dau qua xa khi rong doi huong). */
+    private static final double MAX_LEAD_TICKS = 40.0;
+    /** Bat de in log goc lech / khoang cach moi tick ra console, dung de chan doan. */
+    private static final boolean DEBUG_LOG = false;
 
     private final KeyBinding toggleKey =
             new KeyBinding("Bat/tat Dragon Aim", Keyboard.KEY_G, "Dragon Aim");
@@ -160,15 +165,39 @@ public class DragonAim {
                 && bolt.getDistanceSq(bolt.prevPosX, bolt.prevPosY, bolt.prevPosZ) < 1.0E-4;
     }
 
-    /** Xoay huong bay ve phia rong, moi tick toi da TURN_DEGREES. */
+    /**
+     * Xoay huong bay ve phia rong, moi tick toi da TURN_DEGREES.
+     * Nham DON DAU (lead prediction) thay vi nham thang vao vi tri hien tai cua rong,
+     * de duong bay cong deu tu som, khong quet gat o doan cuoi.
+     */
     private void steer(EntityArrow bolt, EntityLivingBase target) {
         Vec3d motion = new Vec3d(bolt.motionX, bolt.motionY, bolt.motionZ);
         Vec3d current = motion.normalize();
-        Vec3d wanted = center(target)
-                .subtract(new Vec3d(bolt.posX, bolt.posY, bolt.posZ))
-                .normalize();
+        double speed = Math.max(MIN_SPEED, Math.sqrt(motion.dotProduct(motion)));
+
+        Vec3d boltPos = new Vec3d(bolt.posX, bolt.posY, bolt.posZ);
+        Vec3d targetPos = center(target);
+
+        // Van toc rong theo tick (block/tick), uoc luong tu vi tri tick truoc
+        Vec3d targetVel = new Vec3d(
+                target.posX - target.prevPosX,
+                target.posY - target.prevPosY,
+                target.posZ - target.prevPosZ);
+
+        // Thoi gian du kien toi noi (tick), co gioi han de khong don dau qua xa
+        double dist = boltPos.distanceTo(targetPos);
+        double timeToHit = Math.min(dist / speed, MAX_LEAD_TICKS);
+        Vec3d predicted = targetPos.add(targetVel.scale(timeToHit));
+
+        Vec3d wanted = predicted.subtract(boltPos).normalize();
         double dot = Math.max(-1.0, Math.min(1.0, current.dotProduct(wanted)));
         double angle = Math.acos(dot);
+
+        if (DEBUG_LOG) {
+            System.out.printf("[DragonAim] tick=%d angle=%.2f dist=%.2f speed=%.2f%n",
+                    bolt.ticksExisted, Math.toDegrees(angle), dist, speed);
+        }
+
         if (angle > Math.toRadians(GIVE_UP_DEGREES)) {
             bolt.setNoGravity(false);
             return;
@@ -182,7 +211,6 @@ public class DragonAim {
                     .add(wanted.scale(Math.sin(t * angle)))
                     .normalize();
         }
-        double speed = Math.max(MIN_SPEED, Math.sqrt(motion.dotProduct(motion)));
         bolt.motionX = direction.x * speed;
         bolt.motionY = direction.y * speed;
         bolt.motionZ = direction.z * speed;
