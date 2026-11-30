@@ -39,7 +39,7 @@ public class DragonAim {
     private static final double MIN_SPEED = 1.5;
     private static final float MIN_DAMAGE = 1.0F;
     /** Goc be toi da moi tick (do). Nho = cong nhe, de hut hon. */
-    private static final double TURN_DEGREES = 8.0;
+    private static final double TURN_DEGREES = 2.0;
     /** Lech qua goc nay (da bay qua rong) thi thoi duoi, khong quay dau. */
     private static final double GIVE_UP_DEGREES = 60.0;
 
